@@ -1,0 +1,4 @@
+use_kf_features: false
+use_macro_features: true
+reward_mode: full
+algorithm: SAC

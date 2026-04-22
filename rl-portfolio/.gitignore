@@ -1,0 +1,9 @@
+data/raw/
+data/processed/
+checkpoints/
+results/
+__pycache__/
+*.pyc
+*.pkl
+.env
+*.ipynb_checkpoints
