@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-An RL agent (SAC/PPO) trained to make continuous, adaptive portfolio rebalancing decisions — replacing static rules with a learned policy that optimizes long-run risk-adjusted returns net of transaction costs. Kalman filter preprocessing replaces raw EWMA momentum features with cleaner trend estimates and uncertainty signals, giving the agent information that lookback windows cannot express.
+A reinforcement learning (RL) agent (SAC/PPO) trained to make continuous, adaptive portfolio rebalancing decisions. This method aims to replacie static rules with a learned policy that optimizes long-run risk-adjusted returns net of transaction costs. Kalman filter preprocessing replaces raw EWMA momentum features with cleaner trend estimates and uncertainty signals, giving the agent information that lookback windows cannot express.
 
 **Target:** 15–30% net-of-cost Sharpe improvement vs. equal-weight and mean-variance baselines on held-out test data.
 
@@ -77,7 +77,7 @@ Observation:    yₜ = H·xₜ + vₜ,       vₜ ~ N(0, R)
 
 **Why this beats EWMA:** EWMA is a fixed exponential smoother — it cannot express uncertainty. The KF posterior covariance `P` tells the agent how confident the trend estimate is, enabling risk-sensitive behavior (reduce position when `P` is high, increase when `P` is low) that is structurally impossible with EWMA alone.
 
-### RL Algorithm — SAC (Primary)
+### RL Algorithm: SAC (Primary)
 
 Soft Actor-Critic with entropy regularization. Chosen for:
 - Sample efficiency (off-policy, replay buffer)
@@ -182,22 +182,4 @@ pytest>=7.4.0
 | Max drawdown | < buy-and-hold drawdown |
 | KF ablation lift | KF state Sharpe > EWMA state Sharpe on val set |
 
----
 
-## Implementation Notes for Coding Agent
-
-1. **KF fitting is train-only.** Fit `Q` and `R` via EM exclusively on the training period. Serialize fitted KF params (e.g., with `pickle` or `numpy.save`) and load for val/test inference. Never re-fit on val/test data.
-
-2. **Normalize after KF, not before.** Run KF on raw log prices. Normalize the output trend and uncertainty series using training-period mean/std before concatenating into the state vector.
-
-3. **Episode structure.** Each training episode is a rolling window of ~252 trading days (1 year). Episodes are sampled randomly from the training period. This prevents the agent from memorizing a single trajectory and improves generalization.
-
-4. **Action clipping.** After softmax, clip weights to `[0.01, 0.99]` per asset to avoid degenerate all-or-nothing allocations during early training.
-
-5. **Reward scaling.** Daily log returns are on the order of 1e-3. Scale the reward by 100 (i.e., express in percentage terms) before passing to the agent to keep gradients healthy.
-
-6. **Baseline comparison is net-of-cost.** Apply the same 10bps-per-trade friction to all baselines during backtest. Equal-weight rebalanced monthly and mean-variance rebalanced monthly are the primary comparisons.
-
-7. **Ablation discipline.** Each ablation variant should use the same random seed, same train/val/test splits, and same total training steps. Only change the variable under study.
-
-8. **Check env first.** Before any training run, call `stable_baselines3.common.env_checker.check_env(env)` to validate the gymnasium environment. Fix all warnings before proceeding.
