@@ -75,3 +75,23 @@ Run all combinations of:
 
 - [ ] `run_ablations.py`: loop over `configs/ablations/*.yaml`, train each, record val Sharpe
 - [ ] Produce ablation summary table comparing all variants
+
+---
+
+## Implementation Notes for Coding Agent
+
+1. **KF fitting is train-only.** Fit `Q` and `R` via EM exclusively on the training period. Serialize fitted KF params (e.g., with `pickle` or `numpy.save`) and load for val/test inference. Never re-fit on val/test data.
+
+2. **Normalize after KF, not before.** Run KF on raw log prices. Normalize the output trend and uncertainty series using training-period mean/std before concatenating into the state vector.
+
+3. **Episode structure.** Each training episode is a rolling window of ~252 trading days (1 year). Episodes are sampled randomly from the training period. This prevents the agent from memorizing a single trajectory and improves generalization.
+
+4. **Action clipping.** After softmax, clip weights to `[0.01, 0.99]` per asset to avoid degenerate all-or-nothing allocations during early training.
+
+5. **Reward scaling.** Daily log returns are on the order of 1e-3. Scale the reward by 100 (i.e., express in percentage terms) before passing to the agent to keep gradients healthy.
+
+6. **Baseline comparison is net-of-cost.** Apply the same 10bps-per-trade friction to all baselines during backtest. Equal-weight rebalanced monthly and mean-variance rebalanced monthly are the primary comparisons.
+
+7. **Ablation discipline.** Each ablation variant should use the same random seed, same train/val/test splits, and same total training steps. Only change the variable under study.
+
+8. **Check env first.** Before any training run, call `stable_baselines3.common.env_checker.check_env(env)` to validate the gymnasium environment. Fix all warnings before proceeding.
